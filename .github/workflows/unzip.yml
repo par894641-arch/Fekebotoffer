@@ -1,3 +1,4 @@
+
 name: Extract ZIP
 
 on:
@@ -12,16 +13,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract archive
+      - name: Find and extract ZIP
         run: |
-          unzip -o telegram_gift_offer_bot.zip -d extracted
+          echo "Files in repository:"
+          ls -la
+
+          ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: ZIP archive not found"
+            exit 1
+          fi
+
+          echo "Found archive: $ZIP"
+          mkdir extracted
+          unzip -o "$ZIP" -d extracted
+
+          echo "Extracted files:"
+          find extracted -maxdepth 4 -type f
+
           cp -r extracted/telegram_gift_offer_bot/. .
-          rm -rf extracted telegram_gift_offer_bot.zip
+
+          rm -rf extracted
+          rm -f "$ZIP"
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Extract bot project"
+          git commit -m "Extract bot project" || echo "Nothing to commit"
           git push
