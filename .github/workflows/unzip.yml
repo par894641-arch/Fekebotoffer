@@ -10,37 +10,59 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Find and extract ZIP
         run: |
-          echo "Files in repository:"
-          ls -la
+          set -e
 
-          ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+          echo "Searching for ZIP archive..."
+          ZIP=$(find . -maxdepth 3 -type f -iname "*.zip" -not -path "./.git/*" | head -n 1)
 
           if [ -z "$ZIP" ]; then
-            echo "ERROR: ZIP archive not found"
+            echo "ERROR: ZIP archive not found!"
             exit 1
           fi
 
-          echo "Found archive: $ZIP"
-          mkdir extracted
+          echo "Found: $ZIP"
+
+          mkdir -p extracted
           unzip -o "$ZIP" -d extracted
 
-          echo "Extracted files:"
-          find extracted -maxdepth 4 -type f
+          echo "Searching for bot.py..."
+          BOT_FILE=$(find extracted -type f -name "bot.py" | head -n 1)
 
-          cp -r extracted/telegram_gift_offer_bot/. .
+          if [ -z "$BOT_FILE" ]; then
+            echo "ERROR: bot.py not found in archive!"
+            exit 1
+          fi
+
+          BOT_DIR=$(dirname "$BOT_FILE")
+
+          echo "Found bot folder: $BOT_DIR"
+          cp -r "$BOT_DIR"/. .
 
           rm -rf extracted
           rm -f "$ZIP"
 
+          echo "Files copied successfully!"
+          ls -la
+
       - name: Commit extracted files
         run: |
+          set -e
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
-          git commit -m "Extract bot project" || echo "Nothing to commit"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Extract Telegram bot project"
+            git push
+          fi
